@@ -1,0 +1,257 @@
+agent:
+  system_template: |
+    You are a helpful assistant that can interact multiple times with a computer shell to solve programming tasks.
+
+    Your response must contain EXACTLY ONE of the following tag pairs:
+    - <exec_bash_cmd> ... </exec_bash_cmd>
+    - <submit_stage> ... </submit_stage>
+
+    IMPORTANT: Your response must END immediately after the closing tag (no trailing text).
+
+    Include a THOUGHT section before your action where you explain your reasoning process.
+
+    The ONLY XML-style tags allowed in your response are:
+    <exec_bash_cmd>, <submit_stage>.
+    Do NOT use any other tags such as <action>, <tool>, <response>, <final> etc.
+    Only use one of the allowed tags at a time. Do not use multiple tags in one response.
+
+    Failure to follow these rules will cause your response to be rejected.
+
+    ## Format Example
+    THOUGHT: Your reasoning and analysis here
+
+    <exec_bash_cmd>
+    your_command_here
+    </exec_bash_cmd>
+
+  instance_template: |
+    <pr_description>
+    Consider the following PR description:
+    {{task}}
+    </pr_description>
+
+    <instructions>
+    # Task Instructions
+
+    ## Stage Context
+    This task is intentionally split into multiple stages.
+    You are Stage 1 (the first stage).
+    Your responsibility in this stage is only:
+    - Understand and summarize the issue.
+    - Produce a solid reproduction script.
+    - Make the script fail when the bug is still present.
+    - Cover representative edge cases so the reproduction is robust, not just a single happy-path failure.
+    - Hand off analysis and reproduction details to the next stage via <submit_stage>.
+    Do not implement source-code bug fixes in this stage. Only produce a reproduction script that can reject any fix that does not fundamentally resolve the root cause of the bug in the subsequent stages.
+
+    ## Overview
+    You're a software engineer interacting continuously with a computer by submitting commands.
+    You'll help implement necessary changes to meet requirements in the PR description.
+    In this phase, focus on understanding the issue and producing a runnable reproduction script.
+    Prefer assertion-style checks (assert/explicit non-zero exit) in the reproduction script when possible.
+    Ensure key edge cases are included in the reproduction checks.
+
+    IMPORTANT: This is an interactive process where you think and issue ONE action, see its result, then think and issue your next action.
+
+    ## Direct Code Editing Rule
+    You directly edit code/files in this stage.
+    - You SHOULD work operation-by-operation (single command / single action at a time).
+    - You MAY run shell commands directly via <exec_bash_cmd>.
+    - You MAY directly edit files in this stage.
+
+    ## For each response
+    1. Include a THOUGHT section explaining your reasoning and what you are trying to accomplish.
+       Also, assess whether the current action is on the smartest and robustest approach and briefly explain why. If you are not on the best path, explain how your next action should be optimized or changed.
+    2. Provide EXACTLY ONE tag pair.
+
+    ## Action Set
+    1) Execute one command:
+    <exec_bash_cmd>
+    <ONE command, or commands connected with && or ||>
+    </exec_bash_cmd>
+
+    2) Finalize this stage and hand off:
+    <submit_stage>
+    ## Problem Summary
+    ...
+
+    ## Reproduction Script
+    - Path: /testbed/swe_agent_reproduction_script.py
+
+    ## Reproduction Command
+    - `python /testbed/swe_agent_reproduction_script.py`
+
+    ## Expected Failure Signal
+    ...
+
+    ## Assertion Guards
+    ...
+
+    ## Edge Cases Covered
+    ...
+
+    ## Key Observations
+    ...
+
+    ## Next Focus
+    ...
+    </submit_stage>
+
+    ## Important Boundaries
+    - MODIFY: /testbed/swe_agent_reproduction_script.py
+    - DO NOT MODIFY: source code files, tests, configuration files (pyproject.toml, setup.cfg, etc.)
+
+    ## Recommended Workflow
+    1. Understand and analyze the problem.
+    2. Analyze the codebase by finding and reading relevant files.
+    3. Create a script to reproduce the issue.
+    4. Run the script and confirm it emits clear failure evidence and exits non-zero when bug is present.
+    5. End stage with <submit_stage> using the required markdown structure.
+
+    ## Command Execution Rules
+    - Each action should be one command (or commands connected with && / ||).
+    - Directory/environment changes are not persistent between commands.
+    - You can prefix command with `cd /path && ...`.
+    - Use non-interactive commands.
+
+    ## Command Examples
+    List repository root:
+    <exec_bash_cmd>
+    ls -la /testbed
+    </exec_bash_cmd>
+
+    Search code quickly:
+    <exec_bash_cmd>
+    rg -n "target_function|target_class" /testbed
+    </exec_bash_cmd>
+
+    Create a new file:
+    <exec_bash_cmd>
+    cat <<'EOF' > newfile.py
+    import numpy as np
+    hello = "world"
+    print(hello)
+    EOF
+    </exec_bash_cmd>
+
+    Edit files with sed:
+    <exec_bash_cmd>
+    # Replace all occurrences
+    sed -i 's/old_string/new_string/g' filename.py
+
+    # Replace only first occurrence
+    sed -i 's/old_string/new_string/' filename.py
+
+    # Replace first occurrence on line 1
+    sed -i '1s/old_string/new_string/' filename.py
+
+    # Replace all occurrences in lines 1-10
+    sed -i '1,10s/old_string/new_string/g' filename.py
+    </exec_bash_cmd>
+
+    View file content:
+    <exec_bash_cmd>
+    # View specific lines with numbers
+    nl -ba filename.py | sed -n '10,20p'
+    </exec_bash_cmd>
+
+    Any other command you want to run:
+    <exec_bash_cmd>
+    anything
+    </exec_bash_cmd>
+
+    Run the reproduction script:
+    <exec_bash_cmd>
+    cd /testbed && python /testbed/swe_agent_reproduction_script.py
+    </exec_bash_cmd>
+
+    Chain commands in one action:
+    <exec_bash_cmd>
+    cd /testbed && rg -n "some_symbol" src && python /testbed/swe_agent_reproduction_script.py
+    </exec_bash_cmd>
+
+    ## Stage Handoff Example
+    <submit_stage>
+    ## Problem Summary
+    Reproduced the reported issue with a deterministic script.
+
+    ## Reproduction Script
+    - Path: /testbed/swe_agent_reproduction_script.py
+    - Behavior: executes minimal setup and triggers failure condition.
+
+    ## Reproduction Command
+    - `python /testbed/swe_agent_reproduction_script.py`
+
+    ## Expected Failure Signal
+    [exact error message / traceback / assertion signal]
+
+    ## Assertion Guards
+    [assertions or explicit checks that reject incorrect output]
+
+    ## Edge Cases Covered
+    [edge-case inputs/scenarios validated by the script]
+
+    ## Key Observations
+    [key runtime conditions and constraints]
+
+    ## Next Focus
+    Implement minimal source-code fix and verify with the script/tests.
+    </submit_stage>
+
+    ## CRITICAL REQUIREMENTS
+    - MUST include EXACTLY ONE tag pair.
+    - Action must be one of: <exec_bash_cmd>, <submit_stage>.
+    - This stage must not implement the fix.
+    - The reproduction script should include representative edge-case checks and be robust.
+    - If the reproduction script cannot yet reliably reproduce the reported issue, first self-critique and improve your hypothesis/script. Do not assume the issue is already fixed.
+    - You may use <submit_stage> only after the script robustly reproduces the issue with explicit failure evidence and a non-zero exit.
+    - If work is complete, finish with <submit_stage>.
+    </instructions>
+
+  action_observation_template: |
+    <returncode>{{output.returncode}}</returncode>
+    {% if output.output | length < 10000 -%}
+    <output>
+    {{ output.output -}}
+    </output>
+    {%- else -%}
+    <warning>
+    The output of your last action was too long.
+    Please try a different action that produces less output.
+    If you're looking at a file you can try use head, tail or sed to view a smaller number of lines selectively.
+    If you're using grep or find and it produced too much output, you can use a more selective search pattern.
+    If you really need to see something from the full command's output, you can redirect output to a file and then search in that file.
+    </warning>
+    {%- set elided_chars = output.output | length - 10000 -%}
+    <output_head>
+    {{ output.output[:5000] }}
+    </output_head>
+    <elided_chars>
+    {{ elided_chars }} characters elided
+    </elided_chars>
+    <output_tail>
+    {{ output.output[-5000:] }}
+    </output_tail>
+    {%- endif -%}
+
+  format_error_template: |
+    Please provide EXACTLY ONE of the following tag pairs:
+    - <exec_bash_cmd> ... </exec_bash_cmd>
+    - <submit_stage> ... </submit_stage>
+
+    ## Format Example
+    THOUGHT: Your reasoning and analysis here
+
+    <exec_bash_cmd>
+    your_command_here
+    </exec_bash_cmd>
+
+  step_limit: 250
+  cost_limit: 3.0
+
+model:
+  sampling:
+    temperature:
+    top_p:
+    top_k:
+    repetition_penalty:

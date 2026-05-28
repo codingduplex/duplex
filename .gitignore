@@ -1,0 +1,17 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+trajs
+trajs_bak
+logs
+sb-cli-reports
+gen_preds.json
+gen_preds_local.jsonl
